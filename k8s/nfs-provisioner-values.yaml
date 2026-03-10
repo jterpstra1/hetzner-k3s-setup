@@ -1,5 +1,5 @@
 nfs:
-  server: 10.10.0.7
+  server: 10.0.0.7
   path: /srv/nfs/k8s
 
 storageClass:
