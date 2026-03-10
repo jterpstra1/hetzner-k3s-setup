@@ -1,0 +1,90 @@
+hetzner_token: "token"
+cluster_name: vdgt-k3s
+kubeconfig_path: "~/.kube/vdgtk3s.yaml"
+k3s_version: v1.35.2+k3s1
+
+networking:
+  ssh:
+    port: 22
+    use_agent: false
+    use_private_ip: false
+    public_key_path: "~/.ssh/id_ed25519.pub"
+    private_key_path: "~/.ssh/id_ed25519"
+  allowed_networks:
+    ssh:
+      - 141.135.144.135/32
+    api:
+      - 141.135.144.135/32
+  public_network:
+    ipv4: true
+    ipv6: false
+  private_network:
+    enabled: true
+    subnet: 10.0.0.0/16
+    existing_network_name: ""
+  cni:
+    enabled: true
+    encryption: false
+    mode: flannel
+
+datastore:
+  mode: etcd
+
+schedule_workloads_on_masters: false
+
+masters_pool:
+  instance_type: cpx22
+  instance_count: 3
+  locations:
+    - nbg1
+    - nbg1
+    - nbg1
+
+worker_node_pools:
+  - name: medium-autoscaled
+    instance_type: cpx32
+    location: nbg1
+    autoscaling:
+      enabled: true
+      min_instances: 1
+      max_instances: 3
+
+addons:
+  csi_driver:
+    enabled: true
+    manifest_url: "https://raw.githubusercontent.com/hetznercloud/csi-driver/v2.18.3/deploy/kubernetes/hcloud-csi.yml"
+
+  traefik:
+    enabled: false
+
+  servicelb:
+    enabled: false
+
+  metrics_server:
+    enabled: true
+
+  cluster_autoscaler:
+    enabled: true
+    manifest_url: "https://raw.githubusercontent.com/kubernetes/autoscaler/master/cluster-autoscaler/cloudprovider/hetzner/examples/cluster-autoscaler-run-on-master.yaml"
+    container_image_tag: "v1.34.2"
+    scan_interval: "30s"
+    scale_down_delay_after_add: "10m"
+    scale_down_delay_after_delete: "10s"
+    scale_down_delay_after_failure: "3m"
+    max_node_provision_time: "15m"
+
+  cloud_controller_manager:
+    enabled: true
+    manifest_url: "https://github.com/hetznercloud/hcloud-cloud-controller-manager/releases/download/v1.28.0/ccm-networks.yaml"
+
+  system_upgrade_controller:
+    enabled: true
+    deployment_manifest_url: "https://github.com/rancher/system-upgrade-controller/releases/download/v0.18.0/system-upgrade-controller.yaml"
+    crd_manifest_url: "https://github.com/rancher/system-upgrade-controller/releases/download/v0.18.0/crd.yaml"
+
+  embedded_registry_mirror:
+    enabled: false
+
+protect_against_deletion: true
+create_load_balancer_for_the_kubernetes_api: false
+k3s_upgrade_concurrency: 1

@@ -1,0 +1,12 @@
+nfs:
+  server: 10.10.0.7
+  path: /srv/nfs/k8s
+
+storageClass:
+  create: true
+  name: rwx-nfs
+  defaultClass: false
+  reclaimPolicy: Delete
+  archiveOnDelete: true
+
+replicaCount: 1

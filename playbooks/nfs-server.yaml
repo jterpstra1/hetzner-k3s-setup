@@ -1,0 +1,97 @@
+---
+- name: Configure Hetzner NFS server for K3s RWX storage
+  hosts: nfs
+  become: true
+  vars:
+    nfs_device: /dev/disk/by-id/scsi-0HC_Volume_105078973
+    nfs_mount_path: /srv/nfs/k8s
+    nfs_filesystem: xfs
+    nfs_export_cidr: 10.0.0.0/16
+    nfs_export_opts: rw,sync,no_subtree_check,no_root_squash
+
+  handlers:
+    - name: Restart nfs server
+      ansible.builtin.service:
+        name: nfs-kernel-server
+        state: restarted
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+  tasks:
+    - name: Wait for cloud-init to finish
+      ansible.builtin.shell: cloud-init status --wait
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Install packages
+      ansible.builtin.apt:
+        name:
+          - nfs-kernel-server
+          - xfsprogs
+          - rpcbind
+        update_cache: true
+        state: present
+
+    - name: Ensure mount path exists
+      ansible.builtin.file:
+        path: "{{ nfs_mount_path }}"
+        state: directory
+        owner: nobody
+        group: nogroup
+        mode: "0777"
+
+    - name: Check filesystem on attached volume
+      ansible.builtin.command: blkid -o value -s TYPE {{ nfs_device }}
+      register: blkid_result
+      failed_when: false
+      changed_when: false
+
+    - name: Create filesystem when missing
+      ansible.builtin.filesystem:
+        fstype: "{{ nfs_filesystem }}"
+        dev: "{{ nfs_device }}"
+      when: blkid_result.rc != 0 or blkid_result.stdout | trim == ""
+
+    - name: Mount volume
+      ansible.posix.mount:
+        path: "{{ nfs_mount_path }}"
+        src: "{{ nfs_device }}"
+        fstype: "{{ nfs_filesystem }}"
+        opts: defaults
+        state: mounted
+
+    - name: Ensure export entry is present
+      ansible.builtin.lineinfile:
+        path: /etc/exports
+        line: "{{ nfs_mount_path }} {{ nfs_export_cidr }}({{ nfs_export_opts }})"
+        create: true
+        mode: "0644"
+      notify: Restart nfs server
+
+    - name: Enable rpcbind
+      ansible.builtin.service:
+        name: rpcbind
+        enabled: true
+        state: started
+
+    - name: Enable nfs server
+      ansible.builtin.service:
+        name: nfs-kernel-server
+        enabled: true
+        state: started
+
+    - name: Export NFS shares
+      ansible.builtin.command: exportfs -rav
+      changed_when: true
+
+    - name: Show export list
+      ansible.builtin.command: exportfs -v
+      register: exportfs_output
+      changed_when: false
+
+    - name: Display exports
+      ansible.builtin.debug:
+        var: exportfs_output.stdout_lines
